@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase-server'
 import { getUser } from '@/lib/get-user'
+import { checklistPeriodStart } from '@/lib/checklist'
 
 type AdminClient = ReturnType<typeof createSupabaseAdminClient>
 
@@ -26,21 +27,27 @@ function isListOfIds(value: unknown): value is string[] {
     && value.every((id) => typeof id === 'string' && id.length > 0)
 }
 
-// Records a completion unless the task is already marked complete.
-// Returns the database error, or null if it worked.
+// Records a completion unless the task is already complete in the
+// current period. Returns the database error, or null if it worked.
+//
+// The check must use the same period as the pages that SHOW completions
+// (checklistPeriodStart). It used to look at all of history, so a task
+// done once in the past could never be saved as done again.
 async function markComplete(
   supabase: AdminClient,
   taskId: string,
   user: { email: string; hallId: string },
 ) {
-  const { data: existing } = await supabase
+  const { data: existing, error: lookupError } = await supabase
     .from('task_completions')
     .select('id')
     .eq('task_id', taskId)
     .eq('hall_id', user.hallId)
-    .maybeSingle()
+    .gte('completed_at', checklistPeriodStart().toISOString())
+    .limit(1)
 
-  if (existing) return null
+  if (lookupError) return lookupError
+  if (existing && existing.length > 0) return null
 
   const { error } = await supabase
     .from('task_completions')
@@ -65,7 +72,7 @@ export async function POST(request: Request) {
 
   const supabase = createSupabaseAdminClient()
 
-  // Batch submit — called when user clicks Mark Area Complete
+  // Batch — called when someone clicks "Mark all done" for an area
   if (body.type === 'batch') {
     const { taskIds } = body
     if (!isListOfIds(taskIds)) {
@@ -85,7 +92,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true })
   }
 
-  // Single toggle — called when user unchecks a task
+  // Single task — called whenever someone ticks or unticks a task
   const { taskId, completed } = body
   if (typeof taskId !== 'string' || typeof completed !== 'boolean') {
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
@@ -99,11 +106,14 @@ export async function POST(request: Request) {
     const error = await markComplete(supabase, taskId, user)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   } else {
+    // Only undo this week's completion. Earlier weeks are history
+    // and stay in the database.
     const { error } = await supabase
       .from('task_completions')
       .delete()
       .eq('task_id',  taskId)
       .eq('hall_id',  user.hallId)
+      .gte('completed_at', checklistPeriodStart().toISOString())
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   }
