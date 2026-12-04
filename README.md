@@ -56,7 +56,7 @@ Four roles with a strict hierarchy:
 - **Mark all done** completes every remaining task in an area in one tap
 - Volunteers, Overseers and Admins in a hall all see the same checklist
 - Open pages refresh themselves every 30 seconds, and whenever you return to the app
-- The checklist resets at midnight South African time; earlier days stay in the database as history
+- The checklist resets every Monday at midnight South African time; earlier weeks stay in the database as history
 
 ### Supply Management
 - Track current stock levels against minimum thresholds
@@ -250,7 +250,7 @@ kh-cleaning/
 │   ├── CreateHallForm.tsx     # Super Admin hall creation
 │   └── ChangePasswordForm.tsx # Password update form
 ├── lib/
-│   ├── checklist.ts           # When the checklist resets + today's completed tasks
+│   ├── checklist.ts           # When the checklist resets + this week's completed tasks
 │   ├── demo.ts                # Shared demo accounts and what they can't do
 │   ├── get-user.ts            # Server-side user + role resolution
 │   ├── require-role.ts        # Role checks for pages and server actions
@@ -275,8 +275,10 @@ Tasks completed by any volunteer are visible to all users in the hall. `user_ema
 ### Save Every Tick Immediately
 The first version only saved ticks when someone pressed **Mark Area Complete**, so ticks were lost if a volunteer left the page first. Now each tick is saved as it happens: the screen updates straight away, and if the save fails it is undone and an error is shown. **Mark all done** still sends a whole area in one request.
 
-### One Definition of "Today"
-The code that saves completions and the code that shows them must agree on when the checklist last reset. Both now use `checklistPeriodStart()` in `lib/checklist.ts`, so changing the reset rule (for example, to weekly) is a one-function change.
+### Weekly Checklist, Defined in One Place
+Cleaning happens after meetings, not every day, so the checklist resets once a week (Monday at midnight, South African time). A daily reset made Sunday's cleaning look undone on Monday.
+
+The code that saves completions and the code that shows them must agree on when the checklist last reset. Both use `checklistPeriodStart()` in `lib/checklist.ts`, so changing the rule (for example, to a manual "Start new round" button) is a one-function change.
 
 ### Refresh Instead of Live Updates (for now)
 Pages fetch fresh data every 30 seconds and whenever the app comes back into view. That's simple and reliable for a few people per hall. Supabase Realtime (live push updates) is a possible next step.

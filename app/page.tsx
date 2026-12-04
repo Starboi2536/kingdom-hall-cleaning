@@ -37,9 +37,9 @@ export default async function DashboardPage() {
   // Count only tasks that still exist, each once. Counting completion rows
   // could show more than 100% (duplicate rows, or tasks deleted later).
   const totalTasks     = tasks?.length ?? 0
-  const completedToday = tasks?.filter(t => completedTaskIds.includes(t.id)).length ?? 0
+  const completedThisWeek = tasks?.filter(t => completedTaskIds.includes(t.id)).length ?? 0
   const completionPct  = totalTasks > 0
-    ? Math.round((completedToday / totalTasks) * 100)
+    ? Math.round((completedThisWeek / totalTasks) * 100)
     : 0
 
   const lowStockItems = supplies?.filter(s => s.current_stock <= s.min_stock) ?? []
@@ -69,8 +69,8 @@ export default async function DashboardPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         <StatCard
           icon={<CheckSquare className="h-5 w-5 text-blue-600" />}
-          label="Tasks Done Today"
-          value={`${completedToday} / ${totalTasks}`}
+          label="Tasks Done This Week"
+          value={`${completedThisWeek} / ${totalTasks}`}
           sub={`${completionPct}% complete`}
           color="blue"
         />
@@ -78,7 +78,7 @@ export default async function DashboardPage() {
           icon={<TrendingUp className="h-5 w-5 text-green-600" />}
           label="Completion Rate"
           value={`${completionPct}%`}
-          sub="today"
+          sub="this week"
           color="green"
         />
         <StatCard
@@ -99,7 +99,7 @@ export default async function DashboardPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-xl border border-gray-200 p-6">
-          <h2 className="font-semibold text-gray-900 mb-4">Today's Area Progress</h2>
+          <h2 className="font-semibold text-gray-900 mb-4">This Week's Area Progress</h2>
           <div className="space-y-4">
             {areaProgress.map(area => (
               <div key={area.name}>

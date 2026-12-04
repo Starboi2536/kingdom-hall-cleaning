@@ -32,7 +32,7 @@ function isListOfIds(value: unknown): value is string[] {
 //
 // The check must use the same period as the pages that SHOW completions
 // (checklistPeriodStart). It used to look at all of history, so a task
-// done once on an earlier day could never be saved as done again.
+// done once in the past could never be saved as done again.
 async function markComplete(
   supabase: AdminClient,
   taskId: string,
@@ -106,7 +106,7 @@ export async function POST(request: Request) {
     const error = await markComplete(supabase, taskId, user)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   } else {
-    // Only undo the current period's completion. Earlier days are history
+    // Only undo this week's completion. Earlier weeks are history
     // and stay in the database.
     const { error } = await supabase
       .from('task_completions')
