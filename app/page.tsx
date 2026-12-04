@@ -1,6 +1,8 @@
 // app/page.tsx
 import { getUser } from '@/lib/get-user'
-import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase-server'
+import { createSupabaseServerClient } from '@/lib/supabase-server'
+import { getCompletedTaskIds } from '@/lib/checklist'
+import { AutoRefresh } from '@/components/AutoRefresh'
 import { CheckSquare, Package, MapPin, AlertTriangle, TrendingUp } from 'lucide-react'
 
 export const revalidate = 0
@@ -9,24 +11,12 @@ export default async function DashboardPage() {
   const user = await getUser()
   if (!user) return null
 
-  const supabase      = await createSupabaseServerClient()
-  const adminSupabase = createSupabaseAdminClient()
-
-  const now = new Date()
-  const startOfTodaySAST = new Date(
-    Date.UTC(
-      now.getUTCFullYear(),
-      now.getUTCMonth(),
-      now.getUTCHours() >= 2 ? now.getUTCDate() : now.getUTCDate() - 1,
-      now.getUTCHours() >= 2 ? 0 : 22,
-      0, 0, 0
-    )
-  )
+  const supabase = await createSupabaseServerClient()
 
   const [
     { data: areas },
     { data: tasks },
-    { data: completions },
+    completedTaskIds,
     { data: supplies },
   ] = await Promise.all([
     supabase
@@ -37,19 +27,17 @@ export default async function DashboardPage() {
       .from('tasks')
       .select('id, area_id')
       .eq('hall_id', user.hallId),
-    adminSupabase
-      .from('task_completions')
-      .select('task_id, completed_at')
-      .eq('hall_id', user.hallId)
-      .gte('completed_at', startOfTodaySAST.toISOString()),
+    getCompletedTaskIds(user.hallId),
     supabase
       .from('supplies')
       .select('id, name, current_stock, min_stock, unit')
       .eq('hall_id', user.hallId),
   ])
 
+  // Count only tasks that still exist, each once. Counting completion rows
+  // could show more than 100% (duplicate rows, or tasks deleted later).
   const totalTasks     = tasks?.length ?? 0
-  const completedToday = completions?.length ?? 0
+  const completedToday = tasks?.filter(t => completedTaskIds.includes(t.id)).length ?? 0
   const completionPct  = totalTasks > 0
     ? Math.round((completedToday / totalTasks) * 100)
     : 0
@@ -59,7 +47,6 @@ export default async function DashboardPage() {
 
   const areaProgress = areas?.map(area => {
     const areaTasks        = tasks?.filter(t => t.area_id === area.id) ?? []
-    const completedTaskIds = completions?.map(c => c.task_id) ?? []
     const areaCompleted    = areaTasks.filter(t => completedTaskIds.includes(t.id)).length
     const pct = areaTasks.length > 0
       ? Math.round((areaCompleted / areaTasks.length) * 100)
@@ -69,6 +56,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="p-6 lg:p-8 max-w-5xl">
+      <AutoRefresh />
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
         <p className="text-gray-500 text-sm mt-1">

@@ -51,10 +51,12 @@ Four roles with a strict hierarchy:
 - Supabase Row Level Security (RLS) policies enforce isolation at the database level
 - A single deployment serves unlimited halls with zero data leakage
 
-### Real-Time Task Completion
-- Volunteers tick tasks and click **Mark Area Complete** to submit
-- All devices in the hall see updates in real time via Supabase WebSocket subscriptions
-- Shared checklist model — any volunteer's submission is visible to all hall members
+### Shared Task Checklist
+- Every tick is saved immediately: nothing is lost if someone closes the app
+- **Mark all done** completes every remaining task in an area in one tap
+- Volunteers, Overseers and Admins in a hall all see the same checklist
+- Open pages refresh themselves every 30 seconds, and whenever you return to the app
+- The checklist resets at midnight South African time; earlier days stay in the database as history
 
 ### Supply Management
 - Track current stock levels against minimum thresholds
@@ -238,7 +240,8 @@ kh-cleaning/
 │   ├── login/page.tsx        # Authentication
 │   └── api/complete/         # Task completion API route
 ├── components/
-│   ├── TaskList.tsx           # Interactive task checklist with real-time sync
+│   ├── TaskList.tsx           # Shared checklist; saves every tick immediately
+│   ├── AutoRefresh.tsx        # Refreshes page data every 30s and on return
 │   ├── StockAdjuster.tsx      # Supply stock +/- controls
 │   ├── Sidebar.tsx            # Navigation with role-based links
 │   ├── TaskEditor.tsx         # Inline task editing
@@ -247,10 +250,12 @@ kh-cleaning/
 │   ├── CreateHallForm.tsx     # Super Admin hall creation
 │   └── ChangePasswordForm.tsx # Password update form
 ├── lib/
+│   ├── checklist.ts           # When the checklist resets + today's completed tasks
+│   ├── demo.ts                # Shared demo accounts and what they can't do
 │   ├── get-user.ts            # Server-side user + role resolution
-│   ├── require-role.ts        # Role-based route protection
+│   ├── require-role.ts        # Role checks for pages and server actions
 │   ├── supabase-server.ts     # Server + admin Supabase clients
-│   └── supabase-browser.ts   # Browser Supabase client (real-time)
+│   └── supabase-browser.ts    # Browser Supabase client (login and logout)
 ├── middleware.ts              # Auth guard for all routes
 ├── next.config.ts             # Next.js + PWA configuration
 └── public/
@@ -267,11 +272,17 @@ kh-cleaning/
 Tasks completed by any volunteer are visible to all users in the hall. `user_email` is stored for audit trail but not used for display filtering. This enables true team collaboration.
 
 
-### Batch Submit Pattern
-Rather than saving each checkbox tap to the database instantly, volunteers tick all tasks in an area and click **Mark Area Complete**. This single API call prevents race conditions, reduces database writes, and gives a clear UX confirmation moment.
+### Save Every Tick Immediately
+The first version only saved ticks when someone pressed **Mark Area Complete**, so ticks were lost if a volunteer left the page first. Now each tick is saved as it happens: the screen updates straight away, and if the save fails it is undone and an error is shown. **Mark all done** still sends a whole area in one request.
 
-### Hall Override Cookie (Super Admin)
-Super Admin can view any hall's data by setting a `super_admin_hall_override` cookie. `getUser()` reads this cookie and substitutes the overridden `hallId` into the user object. Since all queries use `user.hallId`, the entire app context switches with one cookie.
+### One Definition of "Today"
+The code that saves completions and the code that shows them must agree on when the checklist last reset. Both now use `checklistPeriodStart()` in `lib/checklist.ts`, so changing the reset rule (for example, to weekly) is a one-function change.
+
+### Refresh Instead of Live Updates (for now)
+Pages fetch fresh data every 30 seconds and whenever the app comes back into view. That's simple and reliable for a few people per hall. Supabase Realtime (live push updates) is a possible next step.
+
+### Hall Override Cookie (Super Admin) — not finished
+The Super Admin page can set a `super_admin_hall_override` cookie, but `getUser()` doesn't read it yet, so switching halls has no effect.
 
 ---
 
