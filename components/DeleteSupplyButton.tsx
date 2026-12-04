@@ -12,8 +12,13 @@ export function DeleteSupplyButton({ id, name }: { id: string; name: string }) {
     if (!confirmed) return
 
     setLoading(true)
-    await deleteSupply(id)
-    // No need to setLoading(false) — the page re-renders after revalidatePath
+    const result = await deleteSupply(id)
+    // On success the page re-renders after revalidatePath.
+    // On failure, say why and re-enable the button
+    if (result?.error) {
+      window.alert(result.error)
+      setLoading(false)
+    }
   }
 
   return (

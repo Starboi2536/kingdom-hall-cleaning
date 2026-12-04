@@ -10,7 +10,12 @@ export function DeleteUserButton({ id, name }: { id: string; name: string }) {
     const confirmed = window.confirm(`Remove ${name} from this hall? They will lose access immediately.`)
     if (!confirmed) return
     setLoading(true)
-    await deleteUser(id)
+    const result = await deleteUser(id)
+    // On success the page refreshes. On failure, say why and re-enable the button
+    if (result?.error) {
+      window.alert(result.error)
+      setLoading(false)
+    }
   }
 
   return (

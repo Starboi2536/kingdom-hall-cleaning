@@ -16,6 +16,8 @@ Use these accounts to explore the system without creating your own:
 | **Overseer** | `member@gmail.com` | `memberhall` | Areas, supplies, settings |
 | **Volunteer** | `member2@gmail.com` | `member2hall` | Areas and settings only |
 
+> These accounts are shared with everyone, so they can't change passwords or add, remove or reset users. Everything else works as normal.
+
 
 ---
 
