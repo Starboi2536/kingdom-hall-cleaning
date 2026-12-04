@@ -2,6 +2,7 @@
 
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { getUser } from '@/lib/get-user'
+import { isDemoAccount, DEMO_BLOCKED_MESSAGE } from '@/lib/demo'
 import { revalidatePath } from 'next/cache'
 
 function canManage(role: string) {
@@ -123,6 +124,7 @@ export async function moveTask(id: string, direction: 'up' | 'down') {
 export async function changeOwnPassword(formData: FormData) {
   const user = await getUser()
   if (!user) return { error: 'Not authenticated' }
+  if (isDemoAccount(user.email)) return { error: DEMO_BLOCKED_MESSAGE }
 
   const newPassword     = formData.get('new_password') as string
   const confirmPassword = formData.get('confirm_password') as string

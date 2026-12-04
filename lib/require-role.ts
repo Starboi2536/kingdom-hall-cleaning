@@ -5,7 +5,7 @@
 import { redirect } from 'next/navigation'
 import { getUser } from '@/lib/get-user'
 
-type Role = 'VOLUNTEER' | 'OVERSEER' | 'ADMIN' | 'SUPER_ADMIN'
+export type Role = 'VOLUNTEER' | 'OVERSEER' | 'ADMIN' | 'SUPER_ADMIN'
 
 // Role hierarchy — ADMIN can access OVERSEER pages, OVERSEER can access VOLUNTEER pages
 const hierarchy: Record<Role, number> = {
@@ -15,15 +15,18 @@ const hierarchy: Record<Role, number> = {
   SUPER_ADMIN:4,
 }
 
+// True if `role` is at least `minimum`. Unknown roles count as level 0,
+// so they never pass. Use this inside server actions and API routes.
+export function hasRole(role: string, minimum: Role) {
+  return (hierarchy[role as Role] ?? 0) >= hierarchy[minimum]
+}
+
 export async function requireRole(minimum: Role) {
   const user = await getUser()
 
   if (!user) redirect('/login')
 
-  const userLevel    = hierarchy[user.role as Role] ?? 0
-  const requiredLevel = hierarchy[minimum]
-
-  if (userLevel < requiredLevel) redirect('/')
+  if (!hasRole(user.role, minimum)) redirect('/')
 
   return user
 }

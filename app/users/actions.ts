@@ -2,11 +2,49 @@
 
 import { createSupabaseAdminClient } from '@/lib/supabase-server'
 import { getUser } from '@/lib/get-user'
+import { hasRole } from '@/lib/require-role'
+import { isDemoAccount, DEMO_BLOCKED_MESSAGE } from '@/lib/demo'
 import { revalidatePath } from 'next/cache'
+
+// Roles an admin may give out from the Users page.
+// SUPER_ADMIN is deliberately not in this list.
+const ASSIGNABLE_ROLES = ['VOLUNTEER', 'OVERSEER', 'ADMIN']
+
+type AdminClient = ReturnType<typeof createSupabaseAdminClient>
+
+// Every action in this file uses the admin client, which skips Row Level
+// Security. The database will not stop anything, so the permission checks
+// below are the only protection.
+//
+// Returns an error message if `admin` may not manage the target user,
+// or null if they may. It "fails closed": if the target can't be found
+// or anything is unexpected, the answer is no.
+async function checkCanManageMember(
+  supabase: AdminClient,
+  admin: { role: string; hallId: string },
+  targetId: string,
+): Promise<string | null> {
+  const { data: target, error } = await supabase
+    .from('profiles')
+    .select('role, hall_id')
+    .eq('id', targetId)
+    .single()
+
+  if (error || !target) return 'User not found'
+
+  // Nobody can change a Super Admin from here
+  if (target.role === 'SUPER_ADMIN') return 'Super Admin accounts cannot be changed from here'
+
+  // A regular admin can only manage users in their own hall
+  if (admin.role === 'ADMIN' && target.hall_id !== admin.hallId) return 'Unauthorized'
+
+  return null
+}
 
 export async function createUser(formData: FormData) {
   const admin = await getUser()
-  if (!admin || admin.role !== 'ADMIN' && admin.role !== 'SUPER_ADMIN') return { error: 'Unauthorized' }
+  if (!admin || !hasRole(admin.role, 'ADMIN')) return { error: 'Unauthorized' }
+  if (isDemoAccount(admin.email)) return { error: DEMO_BLOCKED_MESSAGE }
 
   const full_name = formData.get('full_name') as string
   const email     = formData.get('email') as string
@@ -17,9 +55,9 @@ export async function createUser(formData: FormData) {
     return { error: 'All fields are required' }
   }
 
-  //Prevent anyone from creating a SUPER_ADMIN through this form
-  if (role === 'SUPER_ADMIN') {
-    return { error: 'Cannont create Super Admin accounts from here'}
+  // Only accept the roles the form offers. This also blocks SUPER_ADMIN.
+  if (!ASSIGNABLE_ROLES.includes(role)) {
+    return { error: 'Choose Volunteer, Overseer or Admin' }
   }
 
   const supabase = createSupabaseAdminClient()
@@ -54,26 +92,13 @@ export async function createUser(formData: FormData) {
 
 export async function deleteUser(id: string) {
   const admin = await getUser()
-  if (!admin || admin.role !== 'ADMIN' && admin.role !== 'SUPER_ADMIN' ) return { error: 'Unauthorized' }
+  if (!admin || !hasRole(admin.role, 'ADMIN')) return { error: 'Unauthorized' }
+  if (isDemoAccount(admin.email)) return { error: DEMO_BLOCKED_MESSAGE }
 
   const supabase = createSupabaseAdminClient()
 
-  //Check the target user's role before deleting
-  const {data: targetProfile } = await supabase
-    .from('profile')
-    .select('role, hall_id')
-    .eq('id', id)
-    .single()
-
-  //Nobody can delete a SUPER_ADMIN
-  if (targetProfile?.role === 'SUPER_ADMIN') {
-    return {error: 'Super Admin account cannot be deleted'}
-  }
-
-  //Regular admin can only delete users in thier own hall
-  if (admin.role === 'ADMIN' && targetProfile?.hall_id !== admin.hallId) {
-    return { error: 'Unauthorized'}
-  }
+  const problem = await checkCanManageMember(supabase, admin, id)
+  if (problem) return { error: problem }
 
   const { error } = await supabase.auth.admin.deleteUser(id)
   if (error) return { error: error.message }
@@ -84,9 +109,8 @@ export async function deleteUser(id: string) {
 
 export async function resetMemberPassword(id: string, newPassword: string) {
   const admin = await getUser()
-  if (!admin || (admin.role !== 'ADMIN' && admin.role !== 'SUPER_ADMIN')) {
-    return { error: 'Unauthorized' }
-  }
+  if (!admin || !hasRole(admin.role, 'ADMIN')) return { error: 'Unauthorized' }
+  if (isDemoAccount(admin.email)) return { error: DEMO_BLOCKED_MESSAGE }
 
   if (!newPassword || newPassword.length < 6) {
     return { error: 'Password must be at least 6 characters' }
@@ -94,23 +118,9 @@ export async function resetMemberPassword(id: string, newPassword: string) {
 
   const supabase = createSupabaseAdminClient()
 
-  //Check the target user's role before resetting
-  const {data: targetProfile } = await supabase
-    .from('profiles')
-    .select('role, hall_id')
-    .eq('id',id)
-    .single()
+  const problem = await checkCanManageMember(supabase, admin, id)
+  if (problem) return { error: problem }
 
-  //Nobody can reset a SUPER_ADMIN password from here
-  if (targetProfile?.role === 'SUPER_ADMIN') {
-     return {error: 'Super Admin passwords cannot be reset from here'}
-  }
-
-  //Regular admin can only reset passwords for users in their own hall
-  if (admin.role === 'ADMIN' && targetProfile?.hall_id !==admin.hallId) {
-    return {error:'Unauthrized'}
-  }
-  
   const { error } = await supabase.auth.admin.updateUserById(id, {
     password: newPassword,
   })
