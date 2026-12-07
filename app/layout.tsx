@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import { Inter } from 'next/font/google'
 import './globals.css'
-import { Sidebar } from '@/components/Sidebar'
 
 const inter = Inter({ subsets: ['latin'] })
 
@@ -37,13 +36,9 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="KH Cleaning" />
       </head>
-      <body className={inter.className}>
-        <div className="flex min-h-screen bg-gray-50">
-          <Sidebar />
-          <main className="flex-1 md:ml-64 pt-14 md:pt-0">
-            {children}
-          </main>
-        </div>
+      {/* The sidebar is added by app/(app)/layout.tsx, only for logged-in pages */}
+      <body className={`${inter.className} bg-gray-50`}>
+        {children}
       </body>
     </html>
   )

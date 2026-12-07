@@ -231,13 +231,16 @@ After deploying, update your Supabase **Authentication → URL Configuration**:
 ```
 kh-cleaning/
 ├── app/
-│   ├── page.tsx              # Dashboard
-│   ├── areas/page.tsx        # Cleaning areas + task lists
-│   ├── supplies/page.tsx     # Supply management
-│   ├── users/page.tsx        # User management (Admin+)
-│   ├── settings/page.tsx     # Task editor + password change
-│   ├── super-admin/page.tsx  # Hall management (Super Admin)
-│   ├── login/page.tsx        # Authentication
+│   ├── layout.tsx            # Root layout (no sidebar)
+│   ├── (app)/                # Route group: every logged-in page (no "/app" in the URL)
+│   │   ├── layout.tsx        # Loads the user once, adds the sidebar
+│   │   ├── page.tsx          # Dashboard
+│   │   ├── areas/page.tsx    # Cleaning areas + task lists
+│   │   ├── supplies/page.tsx # Supply management
+│   │   ├── users/page.tsx    # User management (Admin+)
+│   │   ├── settings/page.tsx # Task editor + password change
+│   │   └── super-admin/page.tsx # Hall management (Super Admin)
+│   ├── login/page.tsx        # Authentication (outside the group, so no sidebar)
 │   └── api/complete/         # Task completion API route
 ├── components/
 │   ├── TaskList.tsx           # Shared checklist; saves every tick immediately
@@ -252,7 +255,8 @@ kh-cleaning/
 ├── lib/
 │   ├── checklist.ts           # When the checklist resets + this week's completed tasks
 │   ├── demo.ts                # Shared demo accounts and what they can't do
-│   ├── get-user.ts            # Server-side user + role resolution
+│   ├── get-user.ts            # Server-side user + role resolution (once per page load)
+│   ├── password-rules.ts      # The one password rule every form and server action uses
 │   ├── require-role.ts        # Role checks for pages and server actions
 │   ├── supabase-server.ts     # Server + admin Supabase clients
 │   └── supabase-browser.ts    # Browser Supabase client (login and logout)

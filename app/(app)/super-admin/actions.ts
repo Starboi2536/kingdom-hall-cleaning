@@ -2,6 +2,7 @@
 
 import { createSupabaseAdminClient } from '@/lib/supabase-server'
 import { getUser } from '@/lib/get-user'
+import { passwordProblem } from '@/lib/password-rules'
 import { revalidatePath } from 'next/cache'
 
 export async function createHallWithAdmin(formData: FormData) {
@@ -21,6 +22,11 @@ export async function createHallWithAdmin(formData: FormData) {
   if (!hallName || !location || !adminName || !adminEmail || !adminPassword) {
     return { error: 'All fields are required' }
   }
+
+  // Check the password BEFORE creating anything, so a weak password
+  // doesn't leave behind a hall with no admin
+  const problem = passwordProblem(adminPassword)
+  if (problem) return { error: problem }
 
   // Step 1 — Create the hall
   const { data: hall, error: hallError } = await supabase

@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { deleteUser } from '@/app/users/actions'
+import { deleteUser } from '@/app/(app)/users/actions'
 import { Trash2, Loader2 } from 'lucide-react'
 
 export function DeleteUserButton({ id, name }: { id: string; name: string }) {

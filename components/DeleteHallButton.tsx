@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { deleteHall } from '@/app/super-admin/actions'
+import { deleteHall } from '@/app/(app)/super-admin/actions'
 import { Trash2, Loader2 } from 'lucide-react'
 
 export function DeleteHallButton({ id, name }: { id: string; name: string }) {

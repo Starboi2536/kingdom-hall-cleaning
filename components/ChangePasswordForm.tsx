@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, useRef } from 'react'
-import { changeOwnPassword } from '@/app/settings/actions'
+import { changeOwnPassword } from '@/app/(app)/settings/actions'
+import { MIN_PASSWORD_LENGTH, PASSWORD_HINT } from '@/lib/password-rules'
 import { KeyRound, Loader2, CheckCircle, Eye, EyeOff } from 'lucide-react'
 
 export function ChangePasswordForm() {
@@ -58,8 +59,8 @@ export function ChangePasswordForm() {
               name="new_password"
               type={showNew ? 'text' : 'password'}
               required
-              minLength={6}
-              placeholder="Minimum 6 characters"
+              minLength={MIN_PASSWORD_LENGTH}
+              placeholder={`Minimum ${MIN_PASSWORD_LENGTH} characters`}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 pr-10"
             />
             <button
@@ -70,6 +71,7 @@ export function ChangePasswordForm() {
               {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
+          <p className="text-xs text-gray-400 mt-1">{PASSWORD_HINT}</p>
         </div>
 
         <div>
@@ -81,7 +83,7 @@ export function ChangePasswordForm() {
               name="confirm_password"
               type={showConfirm ? 'text' : 'password'}
               required
-              minLength={6}
+              minLength={MIN_PASSWORD_LENGTH}
               placeholder="Repeat new password"
               className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 pr-10"
             />

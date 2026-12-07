@@ -4,7 +4,7 @@
 // It receives the Server Action as a prop and calls it when buttons are clicked.
 
 import { useState } from 'react'
-import { adjustStock } from '@/app/supplies/action'
+import { adjustStock } from '@/app/(app)/supplies/action'
 import { Plus, Minus, Loader2 } from 'lucide-react'
 
 interface Props {

@@ -3,6 +3,7 @@
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { getUser } from '@/lib/get-user'
 import { isDemoAccount, DEMO_BLOCKED_MESSAGE } from '@/lib/demo'
+import { passwordProblem } from '@/lib/password-rules'
 import { revalidatePath } from 'next/cache'
 
 function canManage(role: string) {
@@ -129,9 +130,8 @@ export async function changeOwnPassword(formData: FormData) {
   const newPassword     = formData.get('new_password') as string
   const confirmPassword = formData.get('confirm_password') as string
 
-  if (!newPassword || newPassword.length < 6) {
-    return { error: 'Password must be at least 6 characters' }
-  }
+  const problem = passwordProblem(newPassword)
+  if (problem) return { error: problem }
 
   if (newPassword !== confirmPassword) {
     return { error: 'Passwords do not match' }
