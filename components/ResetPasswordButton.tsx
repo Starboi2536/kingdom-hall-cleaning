@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { resetMemberPassword } from '@/app/users/actions'
+import { resetMemberPassword } from '@/app/(app)/users/actions'
+import { passwordProblem, MIN_PASSWORD_LENGTH, PASSWORD_HINT } from '@/lib/password-rules'
 import { KeyRound, Loader2, X, CheckCircle } from 'lucide-react'
 
 export function ResetPasswordButton({ id, name }: { id: string; name: string }) {
@@ -12,8 +13,10 @@ export function ResetPasswordButton({ id, name }: { id: string; name: string }) 
   const [success, setSuccess] = useState(false)
 
   async function handleReset() {
-    if (!password || password.length < 6) {
-      setError('Password must be at least 6 characters')
+    // Quick check here for instant feedback; the server checks again
+    const problem = passwordProblem(password)
+    if (problem) {
+      setError(problem)
       return
     }
     setLoading(true)
@@ -65,9 +68,10 @@ export function ResetPasswordButton({ id, name }: { id: string; name: string }) 
           value={password}
           onChange={e => setPassword(e.target.value)}
           placeholder="New temporary password"
-          minLength={6}
-          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 mb-3"
+          minLength={MIN_PASSWORD_LENGTH}
+          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 mb-1"
         />
+        <p className="text-xs text-gray-400 mb-3">{PASSWORD_HINT}</p>
 
         {error && (
           <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg mb-3">{error}</p>

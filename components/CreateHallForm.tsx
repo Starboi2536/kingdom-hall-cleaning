@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, useRef } from 'react'
-import { createHallWithAdmin } from '@/app/super-admin/actions'
+import { createHallWithAdmin } from '@/app/(app)/super-admin/actions'
+import { MIN_PASSWORD_LENGTH, PASSWORD_HINT } from '@/lib/password-rules'
 import { Plus, X, Loader2, CheckCircle } from 'lucide-react'
 
 export function CreateHallForm() {
@@ -118,12 +119,12 @@ export function CreateHallForm() {
               name="admin_password"
               type="password"
               required
-              minLength={6}
-              placeholder="Minimum 6 characters"
+              minLength={MIN_PASSWORD_LENGTH}
+              placeholder={`Minimum ${MIN_PASSWORD_LENGTH} characters`}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
             <p className="text-xs text-gray-400 mt-1">
-              Share this privately. The admin should change it after first login.
+              {PASSWORD_HINT}. Share it privately; the admin should change it after first login.
             </p>
           </div>
         </div>

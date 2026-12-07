@@ -60,8 +60,11 @@ export default async function DashboardPage() {
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
         <p className="text-gray-500 text-sm mt-1">
+          {/* This runs on Vercel's server, whose clock is UTC, so the time
+              zone must be given or the date is a day behind from 00:00 to 02:00 SA time */}
           {user.hallName} · {new Date().toLocaleDateString('en-ZA', {
             weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+            timeZone: 'Africa/Johannesburg',
           })}
         </p>
       </div>

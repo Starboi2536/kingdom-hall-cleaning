@@ -4,6 +4,7 @@ import { createSupabaseAdminClient } from '@/lib/supabase-server'
 import { getUser } from '@/lib/get-user'
 import { hasRole } from '@/lib/require-role'
 import { isDemoAccount, DEMO_BLOCKED_MESSAGE } from '@/lib/demo'
+import { passwordProblem } from '@/lib/password-rules'
 import { revalidatePath } from 'next/cache'
 
 // Roles an admin may give out from the Users page.
@@ -60,6 +61,9 @@ export async function createUser(formData: FormData) {
     return { error: 'Choose Volunteer, Overseer or Admin' }
   }
 
+  const problem = passwordProblem(password)
+  if (problem) return { error: problem }
+
   const supabase = createSupabaseAdminClient()
 
   const { data: newUser, error: authError } = await supabase.auth.admin.createUser({
@@ -112,9 +116,8 @@ export async function resetMemberPassword(id: string, newPassword: string) {
   if (!admin || !hasRole(admin.role, 'ADMIN')) return { error: 'Unauthorized' }
   if (isDemoAccount(admin.email)) return { error: DEMO_BLOCKED_MESSAGE }
 
-  if (!newPassword || newPassword.length < 6) {
-    return { error: 'Password must be at least 6 characters' }
-  }
+  const passwordError = passwordProblem(newPassword)
+  if (passwordError) return { error: passwordError }
 
   const supabase = createSupabaseAdminClient()
 

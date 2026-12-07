@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { deleteSupply } from '@/app/supplies/action'
+import { deleteSupply } from '@/app/(app)/supplies/action'
 import { Trash2, Loader2 } from 'lucide-react'
 
 export function DeleteSupplyButton({ id, name }: { id: string; name: string }) {

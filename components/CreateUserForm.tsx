@@ -1,6 +1,7 @@
 'use client'
 import { useState, useRef } from 'react'
-import { createUser } from '@/app/users/actions'
+import { createUser } from '@/app/(app)/users/actions'
+import { MIN_PASSWORD_LENGTH, PASSWORD_HINT } from '@/lib/password-rules'
 import { Plus, X, Loader2 } from 'lucide-react'
 
 export function CreateUserForm({ hallId }: { hallId: string }) {
@@ -78,10 +79,11 @@ export function CreateUserForm({ hallId }: { hallId: string }) {
               name="password"
               type="password"
               required
-              placeholder="Minimum 6 characters"
-              minLength={6}
+              placeholder={`Minimum ${MIN_PASSWORD_LENGTH} characters`}
+              minLength={MIN_PASSWORD_LENGTH}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+            <p className="text-xs text-gray-400 mt-1">{PASSWORD_HINT}</p>
           </div>
 
           <div>

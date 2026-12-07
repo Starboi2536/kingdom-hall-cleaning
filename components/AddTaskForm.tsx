@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef } from 'react'
-import { addTask } from '@/app/settings/actions'
+import { addTask } from '@/app/(app)/settings/actions'
 import { Plus, Loader2 } from 'lucide-react'
 
 export function AddTaskForm({ areaId }: { areaId: string }) {

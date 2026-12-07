@@ -1,5 +1,5 @@
 // components/HallSwitcher.tsx
-import { switchHall } from '@/app/super-admin/switch-hall'
+import { switchHall } from '@/app/(app)/super-admin/switch-hall'
 import { ArrowLeftRight } from 'lucide-react'
 
 interface Hall {

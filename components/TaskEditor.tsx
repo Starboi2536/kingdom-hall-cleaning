@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { updateTask, deleteTask, moveTask } from '@/app/settings/actions'
+import { updateTask, deleteTask, moveTask } from '@/app/(app)/settings/actions'
 import { Pencil, Trash2, Check, X, ChevronUp, ChevronDown, Loader2 } from 'lucide-react'
 
 interface Props {

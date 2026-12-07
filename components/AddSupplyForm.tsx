@@ -1,7 +1,7 @@
 'use client'
 // components/AddSupplyForm.tsx
 import { useState, useRef } from 'react'
-import { addSupply } from '@/app/supplies/action'
+import { addSupply } from '@/app/(app)/supplies/action'
 import { Plus, X, Loader2 } from 'lucide-react'
 
 export function AddSupplyForm() {

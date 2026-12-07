@@ -2,48 +2,39 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useState, useEffect } from 'react'
-import { Home, MapPin, Package, Settings, Menu, X, CheckSquare, Users, Shield } from 'lucide-react'
+import { useState } from 'react'
+import { Home, MapPin, Package, Settings, Menu, X, CheckSquare, Users } from 'lucide-react'
 import { LogoutButton } from '@/components/LogoutButton'
-import { createSupabaseBrowserClient } from '@/lib/supabase-browser'
 
-
+// Hiding a link is only for tidiness: every page and server action checks
+// the role again on the server, so a hidden link is never the protection.
+//
+// The Super Admin page (/super-admin) has no link here on purpose, not even
+// for the Super Admin: type the address to open it. It still only opens for
+// SUPER_ADMIN, because the page calls requireRole('SUPER_ADMIN').
 const allNavItems = [
   { href: '/',         label: 'Dashboard', icon: Home,     roles: ['VOLUNTEER','OVERSEER','ADMIN','SUPER_ADMIN'] },
   { href: '/areas',    label: 'Areas',     icon: MapPin,   roles: ['VOLUNTEER','OVERSEER','ADMIN','SUPER_ADMIN'] },
   { href: '/supplies', label: 'Supplies',  icon: Package,  roles: ['OVERSEER','ADMIN','SUPER_ADMIN'] },
   { href: '/users',    label: 'Users',     icon: Users,    roles: ['ADMIN','SUPER_ADMIN'] },
   { href: '/settings', label: 'Settings',  icon: Settings, roles: ['ADMIN','SUPER_ADMIN','OVERSEER','VOLUNTEER'] },
-  { href: '/super-admin', label: 'Super Admin',icon: Shield,     roles: ['SUPER_ADMIN'] },
 ]
 
-export function Sidebar() {
+interface SidebarProps {
+  fullName: string
+  role:     string
+  hallName: string
+}
+
+// The logged-in layout (app/(app)/layout.tsx) loads the user on the server
+// and passes their details in. Before, the sidebar fetched them again from
+// the browser, and until that answer came back it showed EVERY link,
+// including Super Admin, to everyone.
+export function Sidebar({ fullName, role, hallName }: SidebarProps) {
   const pathname = usePathname()
-  const [open, setOpen]               = useState(false)
-  const [displayName, setDisplayName] = useState('')
-  const [hallName, setHallName]       = useState('')
-  const [role, setRole]               = useState('')
+  const [open, setOpen] = useState(false)
 
-  useEffect(() => {
-    const supabase = createSupabaseBrowserClient()
-    supabase.auth.getUser().then(async ({ data }) => {
-      if (!data.user) return
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('full_name, role, halls(name)')  // role was missing from your query
-        .eq('id', data.user.id)
-        .single()
-      if (profile) {
-        setDisplayName(profile.full_name)
-        setRole(profile.role)
-        setHallName((profile.halls as any)?.name ?? '')
-      }
-    })
-  }, [])
-
-  const navItems = allNavItems.filter(item =>
-    !role || item.roles.includes(role)
-  )
+  const navItems = allNavItems.filter(item => item.roles.includes(role))
 
   function SidebarContent() {
     return (
@@ -59,7 +50,7 @@ export function Sidebar() {
               {hallName || 'KH Cleaning'}
             </p>
             <p className="text-xs text-gray-400 truncate">
-              {displayName || '...'}
+              {fullName}
             </p>
           </div>
         </div>
