@@ -1,6 +1,8 @@
 // app/page.tsx
 import { getUser } from '@/lib/get-user'
-import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase-server'
+import { createSupabaseServerClient } from '@/lib/supabase-server'
+import { getCompletedTaskIds } from '@/lib/checklist'
+import { AutoRefresh } from '@/components/AutoRefresh'
 import { CheckSquare, Package, MapPin, AlertTriangle, TrendingUp } from 'lucide-react'
 
 export const revalidate = 0
@@ -9,24 +11,12 @@ export default async function DashboardPage() {
   const user = await getUser()
   if (!user) return null
 
-  const supabase      = await createSupabaseServerClient()
-  const adminSupabase = createSupabaseAdminClient()
-
-  const now = new Date()
-  const startOfTodaySAST = new Date(
-    Date.UTC(
-      now.getUTCFullYear(),
-      now.getUTCMonth(),
-      now.getUTCHours() >= 2 ? now.getUTCDate() : now.getUTCDate() - 1,
-      now.getUTCHours() >= 2 ? 0 : 22,
-      0, 0, 0
-    )
-  )
+  const supabase = await createSupabaseServerClient()
 
   const [
     { data: areas },
     { data: tasks },
-    { data: completions },
+    completedTaskIds,
     { data: supplies },
   ] = await Promise.all([
     supabase
@@ -37,21 +27,19 @@ export default async function DashboardPage() {
       .from('tasks')
       .select('id, area_id')
       .eq('hall_id', user.hallId),
-    adminSupabase
-      .from('task_completions')
-      .select('task_id, completed_at')
-      .eq('hall_id', user.hallId)
-      .gte('completed_at', startOfTodaySAST.toISOString()),
+    getCompletedTaskIds(user.hallId),
     supabase
       .from('supplies')
       .select('id, name, current_stock, min_stock, unit')
       .eq('hall_id', user.hallId),
   ])
 
+  // Count only tasks that still exist, each once. Counting completion rows
+  // could show more than 100% (duplicate rows, or tasks deleted later).
   const totalTasks     = tasks?.length ?? 0
-  const completedToday = completions?.length ?? 0
+  const completedThisWeek = tasks?.filter(t => completedTaskIds.includes(t.id)).length ?? 0
   const completionPct  = totalTasks > 0
-    ? Math.round((completedToday / totalTasks) * 100)
+    ? Math.round((completedThisWeek / totalTasks) * 100)
     : 0
 
   const lowStockItems = supplies?.filter(s => s.current_stock <= s.min_stock) ?? []
@@ -59,7 +47,6 @@ export default async function DashboardPage() {
 
   const areaProgress = areas?.map(area => {
     const areaTasks        = tasks?.filter(t => t.area_id === area.id) ?? []
-    const completedTaskIds = completions?.map(c => c.task_id) ?? []
     const areaCompleted    = areaTasks.filter(t => completedTaskIds.includes(t.id)).length
     const pct = areaTasks.length > 0
       ? Math.round((areaCompleted / areaTasks.length) * 100)
@@ -69,6 +56,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="p-6 lg:p-8 max-w-5xl">
+      <AutoRefresh />
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
         <p className="text-gray-500 text-sm mt-1">
@@ -81,8 +69,8 @@ export default async function DashboardPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         <StatCard
           icon={<CheckSquare className="h-5 w-5 text-blue-600" />}
-          label="Tasks Done Today"
-          value={`${completedToday} / ${totalTasks}`}
+          label="Tasks Done This Week"
+          value={`${completedThisWeek} / ${totalTasks}`}
           sub={`${completionPct}% complete`}
           color="blue"
         />
@@ -90,7 +78,7 @@ export default async function DashboardPage() {
           icon={<TrendingUp className="h-5 w-5 text-green-600" />}
           label="Completion Rate"
           value={`${completionPct}%`}
-          sub="today"
+          sub="this week"
           color="green"
         />
         <StatCard
@@ -111,7 +99,7 @@ export default async function DashboardPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-xl border border-gray-200 p-6">
-          <h2 className="font-semibold text-gray-900 mb-4">Today's Area Progress</h2>
+          <h2 className="font-semibold text-gray-900 mb-4">This Week's Area Progress</h2>
           <div className="space-y-4">
             {areaProgress.map(area => (
               <div key={area.name}>
