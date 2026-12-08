@@ -200,6 +200,27 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
+### Checks
+
+Run these before opening a pull request. CI runs the same ones on every pull request.
+
+```bash
+npm run typecheck   # TypeScript
+npm run lint        # ESLint (Next.js core-web-vitals + TypeScript rules)
+npm run build       # production build
+```
+
+**CI** (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`:
+- It installs with `npm ci`, then type-checks, lints and builds.
+- It runs `npm audit --omit=dev --audit-level=critical`.
+- The audit level is `critical` because 4 `high` warnings remain in build-only tools (next-pwa, and the PostCSS inside Next 15). Raise it to `high` once next-pwa is replaced.
+- The build uses placeholder Supabase settings, so no real keys are stored in GitHub.
+
+**Dependabot** (`.github/dependabot.yml`):
+- Every Monday it opens one grouped pull request with minor and patch package updates.
+- Once a month it updates the GitHub Actions versions.
+- Major versions are skipped: those are planned upgrades.
+
 ### Database Setup
 
 Run the following in your Supabase SQL Editor to set up the schema and RLS policies:
@@ -244,6 +265,7 @@ After deploying, update your Supabase **Authentication → URL Configuration**:
 
 ```
 kh-cleaning/
+├── .github/                   # CI workflow (checks every PR) + Dependabot config
 ├── app/
 │   ├── layout.tsx            # Root layout (no sidebar)
 │   ├── (app)/                # Route group: every logged-in page (no "/app" in the URL)
@@ -277,7 +299,9 @@ kh-cleaning/
 │   ├── supabase-server.ts     # Server + admin Supabase clients
 │   └── supabase-browser.ts    # Browser Supabase client (login and logout)
 ├── middleware.ts              # Auth guard for all routes
-├── next.config.ts             # Next.js + PWA configuration
+├── next.config.ts             # Next.js + PWA configuration, security headers
+├── eslint.config.mjs          # Lint rules
+├── .env.example               # The three settings the app needs (copy to .env.local)
 └── public/
     ├── manifest.json          # PWA manifest
     ├── icon-192.png           # PWA icons

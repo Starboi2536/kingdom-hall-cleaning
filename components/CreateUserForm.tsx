@@ -4,7 +4,7 @@ import { createUser } from '@/app/(app)/users/actions'
 import { MIN_PASSWORD_LENGTH, PASSWORD_HINT } from '@/lib/password-rules'
 import { Plus, X, Loader2 } from 'lucide-react'
 
-export function CreateUserForm({ hallId }: { hallId: string }) {
+export function CreateUserForm() {
   const [open, setOpen]       = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError]     = useState('')

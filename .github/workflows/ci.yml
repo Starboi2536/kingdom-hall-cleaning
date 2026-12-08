@@ -1,0 +1,58 @@
+# Runs on every pull request, and on every push to main, before Vercel's
+# deploy matters: if a change doesn't type-check, lint, build, or it adds
+# a critical security hole in a package, the check fails on the PR.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The checks only read the code. They never get write access.
+permissions:
+  contents: read
+
+# A new push to the same PR cancels the run that is now out of date.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # Uses the Node version in package.json "engines" (24.x), the same one
+      # Vercel builds with.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+
+      - name: Install packages (exactly as in package-lock.json)
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      # The build only needs the settings to exist; it never connects to
+      # Supabase, so placeholders are enough and no real keys are stored here.
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder
+          SUPABASE_SERVICE_ROLE_KEY: placeholder
+
+      # Fails on critical holes in the packages the live app uses. The level
+      # is "critical" for now because 4 "high" warnings remain in build-only
+      # tools (next-pwa, and the PostCSS inside Next 15). Raise it to "high"
+      # once next-pwa is replaced and the app is on Next.js 16.
+      - name: Audit production packages
+        run: npm audit --omit=dev --audit-level=critical

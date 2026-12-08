@@ -3,7 +3,6 @@ import { Package, AlertTriangle } from 'lucide-react'
 import { StockAdjuster } from '@/components/StockAdjuster'
 import { AddSupplyForm } from '@/components/AddSupplyForm'
 import { DeleteSupplyButton } from '@/components/DeleteSupplyButton'
-import { getUser } from '@/lib/get-user'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { requireRole } from '@/lib/require-role'
 
@@ -193,7 +192,7 @@ export default async function SuppliesPage() {
           <Package className="h-10 w-10 text-gray-300 mx-auto mb-3" />
           <p className="text-gray-500 font-medium">No supplies yet</p>
           <p className="text-gray-400 text-sm mt-1">
-            Click "Add Supply" above to get started
+            Click &ldquo;Add Supply&rdquo; above to get started
           </p>
         </div>
       )}
