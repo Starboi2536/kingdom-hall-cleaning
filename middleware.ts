@@ -1,53 +1,81 @@
 // middleware.ts
+// Runs before every page and API request (see `config` at the bottom) and
+// checks that someone is logged in.
+//
+// It fails CLOSED: if anything goes wrong here, nobody gets in. It used to
+// fail open: a missing setting or a Supabase error let the request through
+// with no login check at all.
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
+function isApiPath(pathname: string) {
+  return pathname === '/api' || pathname.startsWith('/api/')
+}
+
+// Pages are sent to the login page. API calls come from the app's own
+// fetch(), which needs a JSON answer it can read, not an HTML login page,
+// so they get 401 instead of a redirect.
+function notLoggedIn(request: NextRequest) {
+  if (isApiPath(request.nextUrl.pathname)) {
+    return NextResponse.json({ error: 'Not logged in' }, { status: 401 })
+  }
+  return NextResponse.redirect(new URL('/login', request.url))
+}
+
 export async function middleware(request: NextRequest) {
-  if (
-    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  ) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+
+  if (!url || !anonKey) {
     console.error('Missing Supabase environment variables')
-    return NextResponse.next()
+    return new NextResponse('The app is not set up correctly. Please try again later.', {
+      status: 500,
+    })
   }
 
+  const isLoginPage = request.nextUrl.pathname === '/login'
   let supabaseResponse = NextResponse.next({ request })
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll()
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) =>
-            request.cookies.set(name, value)
-          )
-          supabaseResponse = NextResponse.next({ request })
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
-          )
-        },
+  const supabase = createServerClient(url, anonKey, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll()
       },
-    }
-  )
+      // Called when Supabase refreshes the login token. The new cookies go
+      // on the response, along with headers that stop a CDN from caching
+      // it (a cached response could hand one person's login to another).
+      setAll(cookiesToSet, headers) {
+        cookiesToSet.forEach(({ name, value }) =>
+          request.cookies.set(name, value)
+        )
+        supabaseResponse = NextResponse.next({ request })
+        cookiesToSet.forEach(({ name, value, options }) =>
+          supabaseResponse.cookies.set(name, value, options)
+        )
+        Object.entries(headers).forEach(([key, value]) =>
+          supabaseResponse.headers.set(key, value)
+        )
+      },
+    },
+  })
 
   try {
     const { data: { user } } = await supabase.auth.getUser()
-    const isLoginPage = request.nextUrl.pathname === '/login'
 
     if (!user && !isLoginPage) {
-      return NextResponse.redirect(new URL('/login', request.url))
+      return notLoggedIn(request)
     }
 
     if (user && isLoginPage) {
-      return NextResponse.redirect(new URL('/', request.url))
+      // Keep any refreshed login cookies on the redirect too.
+      const home = NextResponse.redirect(new URL('/', request.url))
+      supabaseResponse.cookies.getAll().forEach((cookie) => home.cookies.set(cookie))
+      return home
     }
   } catch (error) {
     console.error('Middleware error:', error)
-    return NextResponse.next()
+    // The login page must still open, or this would redirect in a loop.
+    if (!isLoginPage) return notLoggedIn(request)
   }
 
   return supabaseResponse
@@ -61,6 +89,6 @@ export async function middleware(request: NextRequest) {
 // from the login page.
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|manifest.json|sw.js|workbox-.*\\.js|icon-192.png|icon-512.png|apple-touch-icon.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|manifest.json|sw.js|workbox-.*\.js|icon-192.png|icon-512.png|apple-touch-icon.png|.*\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 }
