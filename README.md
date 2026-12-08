@@ -253,7 +253,7 @@ kh-cleaning/
 │   │   ├── supplies/page.tsx # Supply management
 │   │   ├── users/page.tsx    # User management (Admin+)
 │   │   ├── settings/page.tsx # Task editor + password change
-│   │   └── super-admin/       # Hall management + View Hall As (Super Admin only; no sidebar link, go to /super-admin)
+│   │   └── super-admin/       # Hall management + View Hall As (Super Admin only; its sidebar link shows for the Super Admin alone)
 │   ├── login/page.tsx        # Authentication (outside the group, so no sidebar)
 │   └── api/complete/         # Task completion API route
 ├── components/
