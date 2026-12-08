@@ -87,6 +87,17 @@ export async function deleteHall(hallId: string) {
 
   const supabase = createSupabaseAdminClient()
 
+  // Deleting a hall deletes every account in it. If a Super Admin belongs
+  // to this hall (most likely you), that would delete their login too.
+  const { count: superAdmins } = await supabase
+    .from('profiles')
+    .select('id', { count: 'exact', head: true })
+    .eq('hall_id', hallId)
+    .eq('role', 'SUPER_ADMIN')
+  if (superAdmins) {
+    return { error: "A Super Admin account belongs to this hall, so it can't be deleted. Deleting a hall deletes every account in it." }
+  }
+
   // Get all profiles in this hall so we can delete their auth accounts
   const { data: profiles } = await supabase
     .from('profiles')
