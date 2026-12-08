@@ -8,6 +8,7 @@
 // this group, so it never gets the sidebar.
 import { Sidebar } from '@/components/Sidebar'
 import { LogoutButton } from '@/components/LogoutButton'
+import { ViewingHallBanner } from '@/components/ViewingHallBanner'
 import { getUser } from '@/lib/get-user'
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -36,6 +37,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex min-h-screen">
       <Sidebar fullName={user.fullName} role={user.role} hallName={user.hallName} />
       <main className="flex-1 md:ml-64 pt-14 md:pt-0">
+        {user.isViewingOtherHall && (
+          <ViewingHallBanner hallName={user.hallName} ownHallId={user.ownHallId} />
+        )}
         {children}
       </main>
     </div>

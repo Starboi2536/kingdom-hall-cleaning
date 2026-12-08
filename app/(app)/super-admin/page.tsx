@@ -4,11 +4,12 @@ import { createSupabaseAdminClient } from '@/lib/supabase-server'
 import { Shield } from 'lucide-react'
 import { CreateHallForm } from '@/components/CreateHallForm'
 import { DeleteHallButton } from '@/components/DeleteHallButton'
+import { HallSwitcher } from '@/components/HallSwitcher'
 
 export const revalidate = 0
 
 export default async function SuperAdminPage() {
-  await requireRole('SUPER_ADMIN')
+  const user = await requireRole('SUPER_ADMIN')
   const supabase = createSupabaseAdminClient()
 
   const { data: halls } = await supabase
@@ -38,6 +39,14 @@ export default async function SuperAdminPage() {
       </div>
 
       <div className="mb-8">
+        <HallSwitcher
+          halls={halls ?? []}
+          currentHallId={user.hallId}
+          ownHallId={user.ownHallId}
+        />
+      </div>
+
+      <div className="mb-8">
         <CreateHallForm />
       </div>
 
@@ -63,7 +72,7 @@ export default async function SuperAdminPage() {
                   </span>
                 </div>
                 <div>
-                  <p className="font-medium text-gray-900 text-sm">{hall.name}</p>
+                  <p className="font-medium text-gray-900 text-sm">{hall.name.trim()}</p>
                   <p className="text-xs text-gray-400">
                     {hall.location} · {memberCounts[hall.id] ?? 0} members
                   </p>

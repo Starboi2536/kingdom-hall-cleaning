@@ -13,7 +13,12 @@ export function DeleteHallButton({ id, name }: { id: string; name: string }) {
     )
     if (!confirmed) return
     setLoading(true)
-    await deleteHall(id)
+    const result = await deleteHall(id)
+    if (result?.error) {
+      // Before, an error was ignored and the button kept spinning
+      window.alert(result.error)
+      setLoading(false)
+    }
   }
 
   return (

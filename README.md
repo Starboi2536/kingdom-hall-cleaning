@@ -41,7 +41,7 @@ A progressive web app that volunteers install on their phones, tick off cleaning
 ### Role-Based Access Control
 Four roles with a strict hierarchy:
 
-- **Super Admin** — creates and manages all Kingdom Halls across the system
+- **Super Admin** — creates and manages all Kingdom Halls across the system, and can switch to any hall to see and manage it as its members do (**View Hall As**)
 - **Admin** — manages tasks, areas, users, and settings for their hall
 - **Overseer** — manages supplies and can view all areas
 - **Volunteer** — completes cleaning tasks
@@ -126,7 +126,7 @@ supplies
 ## 🔒 Security Architecture
 
 ### Row Level Security
-Every table has RLS policies scoped to `hall_id`. Users can only read and write data belonging to their own hall. A `security definer` function `get_my_hall_id()` looks up the user's hall from their profile, preventing RLS circular dependency issues.
+Every table has RLS policies scoped to `hall_id`. Users can only read and write data belonging to their own hall. The one exception is the Super Admin, who can read and change every hall (needed for View Hall As). Nobody can make themselves a Super Admin: roles can't be changed from the browser. A `security definer` function `get_my_hall_id()` looks up the user's hall from their profile, preventing RLS circular dependency issues.
 
 ```sql
 create policy "select own hall" on tasks
@@ -239,7 +239,7 @@ kh-cleaning/
 │   │   ├── supplies/page.tsx # Supply management
 │   │   ├── users/page.tsx    # User management (Admin+)
 │   │   ├── settings/page.tsx # Task editor + password change
-│   │   └── super-admin/page.tsx # Hall management (Super Admin)
+│   │   └── super-admin/       # Hall management + View Hall As (Super Admin only; no sidebar link, go to /super-admin)
 │   ├── login/page.tsx        # Authentication (outside the group, so no sidebar)
 │   └── api/complete/         # Task completion API route
 ├── components/
@@ -251,6 +251,8 @@ kh-cleaning/
 │   ├── AddTaskForm.tsx        # Add tasks to areas
 │   ├── AddSupplyForm.tsx      # Add new supplies
 │   ├── CreateHallForm.tsx     # Super Admin hall creation
+│   ├── HallSwitcher.tsx       # View Hall As buttons on the Super Admin page
+│   ├── ViewingHallBanner.tsx  # "Viewing <hall>" banner + Back to my hall
 │   └── ChangePasswordForm.tsx # Password update form
 ├── lib/
 │   ├── checklist.ts           # When the checklist resets + this week's completed tasks
@@ -287,8 +289,12 @@ The code that saves completions and the code that shows them must agree on when 
 ### Refresh Instead of Live Updates (for now)
 Pages fetch fresh data every 30 seconds and whenever the app comes back into view. That's simple and reliable for a few people per hall. Supabase Realtime (live push updates) is a possible next step.
 
-### Hall Override Cookie (Super Admin) — not finished
-The Super Admin page can set a `super_admin_hall_override` cookie, but `getUser()` doesn't read it yet, so switching halls has no effect.
+### View Hall As (Super Admin)
+The Super Admin page lists every hall as a button. Picking one saves the hall in a `super_admin_hall_override` cookie (lasts 24 hours). `getUser()` reads it and returns that hall as `hallId`, so every page and server action works on the chosen hall without any code of its own. A banner on every page shows which hall you're viewing, with a **Back to my hall** button.
+
+The cookie is only trusted for a Super Admin, and only if the hall exists; for anyone else it's ignored. The database rules (`supabase/migrations/*_super_admin_all_halls.sql`) let the Super Admin, and nobody else, read and change any hall.
+
+A hall that a Super Admin belongs to can't be deleted, because deleting a hall deletes every account in it.
 
 ---
 

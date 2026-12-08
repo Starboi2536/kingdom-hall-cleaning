@@ -1,27 +1,33 @@
 'use server'
 
 import { cookies } from 'next/headers'
-import { getUser } from '@/lib/get-user'
 import { redirect } from 'next/navigation'
+import { getUser, VIEW_HALL_COOKIE } from '@/lib/get-user'
 
-export async function switchHall(hallId: string) {
+// "View Hall As": remember which hall the Super Admin wants to work in.
+// Called by the hall buttons on the Super Admin page and by the
+// "Back to my hall" button in the banner. getUser() reads the cookie on
+// every page load, and checks again that the user is a Super Admin and
+// that the hall exists.
+export async function switchHall(formData: FormData) {
   const user = await getUser()
-  if (!user || user.role !== 'SUPER_ADMIN') return { error: 'Unauthorized' }
+  if (!user || user.role !== 'SUPER_ADMIN') return
 
+  const hallId = formData.get('hallId')
   const cookieStore = await cookies()
 
-  if (hallId === 'own') {
-    // Remove override — revert to Super Admin's own hall
-    cookieStore.delete('super_admin_hall_override')
+  if (typeof hallId !== 'string' || !hallId || hallId === user.ownHallId) {
+    // Back to the Super Admin's own hall
+    cookieStore.delete(VIEW_HALL_COOKIE)
   } else {
-    // Set override to the selected hall
-    cookieStore.set('super_admin_hall_override', hallId, {
-      httpOnly: true,
-      secure:   process.env.NODE_ENV === 'production',
+    cookieStore.set(VIEW_HALL_COOKIE, hallId, {
+      httpOnly: true,                                  // page scripts can't read it
+      secure:   process.env.NODE_ENV === 'production', // only sent over https
       sameSite: 'lax',
-      maxAge:   60 * 60 * 24, // 24 hours
+      maxAge:   60 * 60 * 24,                          // forgets after 24 hours
     })
   }
 
+  // Go to the dashboard, which now shows the chosen hall
   redirect('/')
 }
