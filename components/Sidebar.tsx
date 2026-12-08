@@ -3,21 +3,24 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
-import { Home, MapPin, Package, Settings, Menu, X, CheckSquare, Users } from 'lucide-react'
+import { Home, MapPin, Package, Settings, Menu, X, CheckSquare, Users, Shield } from 'lucide-react'
 import { LogoutButton } from '@/components/LogoutButton'
 
 // Hiding a link is only for tidiness: every page and server action checks
 // the role again on the server, so a hidden link is never the protection.
 //
-// The Super Admin page (/super-admin) has no link here on purpose, not even
-// for the Super Admin: type the address to open it. It still only opens for
-// SUPER_ADMIN, because the page calls requireRole('SUPER_ADMIN').
+// The Super Admin link shows for the Super Admin and nobody else. It used
+// to be hidden from everyone, but then the page (Create Hall, View Hall As)
+// could only be opened by typing its address, which the installed phone
+// app has no bar for. The page still only opens for SUPER_ADMIN, because
+// it calls requireRole('SUPER_ADMIN').
 const allNavItems = [
   { href: '/',         label: 'Dashboard', icon: Home,     roles: ['VOLUNTEER','OVERSEER','ADMIN','SUPER_ADMIN'] },
   { href: '/areas',    label: 'Areas',     icon: MapPin,   roles: ['VOLUNTEER','OVERSEER','ADMIN','SUPER_ADMIN'] },
   { href: '/supplies', label: 'Supplies',  icon: Package,  roles: ['OVERSEER','ADMIN','SUPER_ADMIN'] },
   { href: '/users',    label: 'Users',     icon: Users,    roles: ['ADMIN','SUPER_ADMIN'] },
   { href: '/settings', label: 'Settings',  icon: Settings, roles: ['ADMIN','SUPER_ADMIN','OVERSEER','VOLUNTEER'] },
+  { href: '/super-admin', label: 'Super Admin', icon: Shield, roles: ['SUPER_ADMIN'] },
 ]
 
 interface SidebarProps {
