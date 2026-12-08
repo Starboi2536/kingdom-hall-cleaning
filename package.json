@@ -2,6 +2,9 @@
   "name": "kh-cleaning",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -9,9 +12,10 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@supabase/ssr": "0.6.1",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.120.0",
     "lucide-react": "0.475.0",
-    "next": "15.3.6",
+    "next": "15.5.29",
     "next-pwa": "5.6.0",
     "react": "19.2.3",
     "react-dom": "19.2.3"
@@ -23,7 +27,7 @@
     "@types/react-dom": "19.0.2",
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "9.17.0",
-    "eslint-config-next": "15.3.6",
+    "eslint-config-next": "15.5.29",
     "tailwindcss": "4.0.15",
     "typescript": "5.7.3"
   }

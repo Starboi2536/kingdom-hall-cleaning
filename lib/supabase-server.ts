@@ -33,9 +33,14 @@ export async function createSupabaseServerClient() {
 import { createClient } from '@supabase/supabase-js'
 // This client bypasses RLS completely — only use in server-side code
 // Never expose the service role key to the browser
+//
+// The auth options turn off session storage and token refresh: this client
+// logs in with the service role key, not as a user, so it has no session to
+// keep, and nothing from one request should be held over to the next.
 export function createSupabaseAdminClient() {
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } }
   )
 }

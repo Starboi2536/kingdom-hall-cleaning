@@ -85,7 +85,8 @@ Four roles with a strict hierarchy:
 
 | Layer | Technology |
 |-------|-----------|
-| Framework | Next.js 15.3.6 (App Router) |
+| Framework | Next.js 15.5.29 (App Router) |
+| Runtime | Node.js 24 (set in `package.json` `engines`, so Vercel uses it too) |
 | Language | TypeScript |
 | Styling | Tailwind CSS v4 |
 | Database | Supabase (PostgreSQL) |
@@ -146,14 +147,27 @@ const levels = { VOLUNTEER: 1, OVERSEER: 2, ADMIN: 3, SUPER_ADMIN: 4 }
 A page requiring `OVERSEER` access automatically grants `ADMIN` and `SUPER_ADMIN` too.
 
 ### Middleware Protection
-Every route is protected by `middleware.ts` which checks the Supabase session before serving any page. Unauthenticated users are redirected to `/login` instantly.
+Every route is protected by `middleware.ts` which checks the Supabase session before serving any page. Unauthenticated users are redirected to `/login` instantly, and unauthenticated API calls get a `401` JSON answer.
+
+The check fails **closed**: if the Supabase settings are missing the app answers `500`, and if the session check throws, the visitor is sent to `/login`. Nobody gets in because something broke.
+
+### Security Headers
+`next.config.ts` sends these with every response:
+
+| Header | What it stops |
+|--------|---------------|
+| `Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'` | Other sites framing the app (clickjacking), injected `<base>` tags, forms posting to other sites, plugins |
+| `X-Frame-Options: DENY` | Framing, for older browsers |
+| `X-Content-Type-Options: nosniff` | The browser guessing a file's type |
+| `Referrer-Policy: strict-origin-when-cross-origin` | Full page paths leaking to other sites |
+| `Permissions-Policy: camera=(), microphone=(), geolocation=()` | Any use of the camera, microphone or location |
 
 ---
 
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Node.js 18+
+- Node.js 24
 - A Supabase project
 - A Vercel account (for deployment)
 
