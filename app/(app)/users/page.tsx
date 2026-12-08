@@ -34,7 +34,7 @@ export default async function UsersPage() {
 
       {/* Create new user form */}
       <div className="mb-8">
-        <CreateUserForm hallId={user.hallId} />
+        <CreateUserForm />
       </div>
 
       {/* Members list */}

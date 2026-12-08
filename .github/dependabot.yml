@@ -1,0 +1,26 @@
+# Dependabot opens pull requests to keep packages up to date. Each one
+# runs the CI checks, so a broken update shows up before it is merged.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Africa/Johannesburg
+    open-pull-requests-limit: 5
+    # Small updates come together in one PR a week instead of one each.
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    # Major versions (Next.js 16, ESLint 10, ...) change how things work and
+    # are planned upgrades, not weekly chores. Security fixes still arrive
+    # once Dependabot security updates are turned on in the repo settings.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

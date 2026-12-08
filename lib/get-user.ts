@@ -37,7 +37,12 @@ export const getUser = cache(async () => {
 
   const role = profile.role as 'VOLUNTEER' | 'OVERSEER' | 'ADMIN' | 'SUPER_ADMIN'
   const ownHallId: string = profile.hall_id
-  const ownHallName: string = (profile.halls as any)?.name ?? ''
+  // halls(name) joins each profile to ONE hall, so Supabase returns a single
+  // object. Without generated database types it can't know that, and types
+  // the join as a list, so both shapes are handled here.
+  const joinedHall = profile.halls as unknown as { name: string } | { name: string }[] | null
+  const ownHallName: string =
+    (Array.isArray(joinedHall) ? joinedHall[0]?.name : joinedHall?.name) ?? ''
 
   let hallId = ownHallId
   let hallName = ownHallName

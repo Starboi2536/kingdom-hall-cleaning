@@ -102,7 +102,7 @@ export default async function DashboardPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-xl border border-gray-200 p-6">
-          <h2 className="font-semibold text-gray-900 mb-4">This Week's Area Progress</h2>
+          <h2 className="font-semibold text-gray-900 mb-4">This Week&apos;s Area Progress</h2>
           <div className="space-y-4">
             {areaProgress.map(area => (
               <div key={area.name}>
