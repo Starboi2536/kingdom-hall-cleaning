@@ -82,9 +82,9 @@ Four roles with a strict hierarchy:
 | Styling | Tailwind CSS v4 |
 | Database | Supabase (PostgreSQL) |
 | Auth | Supabase Auth |
-| Real-time | Supabase WebSocket Subscriptions |
+| Live updates | Open pages refresh every 30 seconds while visible (`components/AutoRefresh.tsx`) |
 | ORM | Supabase JS Client with RLS |
-| Deployment | Vercel |
+| Deployment | Vercel; server code runs in Dublin (`dub1`, set in `vercel.json`), next to the Supabase database in Ireland (`eu-west-1`) |
 | PWA | next-pwa |
 | Icons | Lucide React |
 
@@ -351,6 +351,7 @@ kh-cleaning/
 ├── instrumentation-client.ts  # Starts Sentry in the browser (when turned on)
 ├── scripts/db-backup/         # Backup, encrypt, decrypt and restore-check scripts
 ├── next.config.ts             # Next.js + PWA configuration, security headers
+├── vercel.json                # Vercel: run server code in Dublin, next to the database
 ├── eslint.config.mjs          # Lint rules
 ├── .env.example               # The settings the app needs (copy to .env.local)
 └── public/
