@@ -18,7 +18,11 @@ fi
 
 supabase db dump "${target[@]}" --role-only -f "$out/roles.sql"
 supabase db dump "${target[@]}" -f "$out/schema.sql"
-supabase db dump "${target[@]}" --data-only --use-copy -f "$out/data.sql"
+# The two vector-storage tables are left out, as Supabase's backup guide
+# says: a restore isn't allowed to write to them, and this app doesn't use
+# Supabase Storage.
+supabase db dump "${target[@]}" --data-only --use-copy -f "$out/data.sql" \
+  -x storage.buckets_vectors -x storage.vector_indexes
 
 # roles.sql can be empty (no custom roles); the other two never should be.
 for f in schema data; do

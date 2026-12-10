@@ -20,10 +20,12 @@ if [ -z "$db" ]; then
 fi
 
 # psql inside the database container, so its version always matches the
-# pg_dump that made the backup.
+# pg_dump that made the backup. The password comes from the container's
+# own settings, so none is written in this repository.
 run_psql() {
-  docker exec -i -e PGPASSWORD=postgres "$db" \
-    psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 "$@"
+  docker exec -i "$db" sh -c \
+    'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 "$@"' \
+    psql "$@"
 }
 
 # The same steps as Supabase's restore guide, in one transaction: if any
