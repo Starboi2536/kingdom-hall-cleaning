@@ -2,22 +2,13 @@
 
 A multi-tenant web application for managing Kingdom Hall cleaning schedules, supplies inventory, and volunteer coordination — built for the Jehovah's Witnesses congregation community in Cape Town, South Africa.
 
-**Live Demo:** [https://kingdom-hall-cleaning.vercel.app](https://kingdom-hall-cleaning.vercel.app)
+**Live app:** [https://kingdom-hall-cleaning.vercel.app](https://kingdom-hall-cleaning.vercel.app) (accounts are created by each hall's admin; sign-ups are off)
 
 ---
 
-## 🔐 Demo Login Credentials
+## 🔐 Demo
 
-Use these accounts to explore the system without creating your own:
-
-| Role | Email | Password | Access Level |
-|------|-------|----------|--------------|
-| **Admin** | `adminex@gmail.com` | `adminhall1` | Full access — manage tasks, users, settings |
-| **Overseer** | `member@gmail.com` | `memberhall` | Areas, supplies, settings |
-| **Volunteer** | `member2@gmail.com` | `member2hall` | Areas and settings only |
-
-> These accounts are shared with everyone, so they can't change passwords or add, remove or reset users. Everything else works as normal.
-
+The public demo accounts are closed while real Kingdom Halls pilot the app: the demo shared a database with real halls, so its passwords could no longer be public. A separate demo, with its own database and made-up data, will return later.
 
 ---
 
@@ -261,13 +252,67 @@ After deploying, update your Supabase **Authentication → URL Configuration**:
 
 ---
 
+## 🛟 Running It in Production
+
+### Backups (nightly, encrypted, restore-checked)
+
+`.github/workflows/db-backup.yml` backs up the database every night at 01:00 South African time:
+- It dumps roles, schema and data, including login accounts, with the Supabase CLI.
+- It encrypts the backup with AES-256 and keeps it as a workflow artifact for 30 days. The repository is public, so artifacts can be downloaded by other GitHub users: without the passphrase the file can't be read.
+- A second job restores the backup into a fresh, empty Supabase database in Docker and checks that users, halls and profiles came back. A backup that has never been restored is a guess.
+- On a pull request that changes the backup scripts (`scripts/db-backup/`), a self-test runs the same steps on a made-up database, never the real one.
+
+**One-time setup** (repository **Settings → Secrets and variables → Actions → New repository secret**):
+
+| Secret | Value |
+|--------|-------|
+| `SUPABASE_DB_URL` | Supabase dashboard → **Connect** → **Session pooler** connection string, with `[YOUR-PASSWORD]` replaced by the database password. Use the pooler, because GitHub's runners can't reach the direct address. If the password has symbols, write them URL-encoded (`@` → `%40`, `#` → `%23`). |
+| `BACKUP_PASSPHRASE` | A long random passphrase (32+ characters), saved in a password manager too. **Without it no backup can ever be opened.** |
+
+Then go to **Actions → Database backup → Run workflow** and check both jobs turn green. GitHub pauses scheduled workflows in a public repository after 60 days with no commits; if that happens, re-enable it on the same page.
+
+**Restoring:**
+1. Open the latest **Database backup** run in the Actions tab and download its artifact. Unzip it to get `kh-cleaning-db-<date>.tar.gz.gpg`.
+2. Decrypt it (Git Bash has `gpg`): `BACKUP_PASSPHRASE='…' bash scripts/db-backup/decrypt.sh kh-cleaning-db-<date>.tar.gz.gpg ./restore`
+3. Restore into a new Supabase project, the way Supabase's restore guide does it:
+   ```bash
+   psql --single-transaction --variable ON_ERROR_STOP=1 \
+     --file restore/roles.sql --file restore/schema.sql \
+     --command 'SET session_replication_role = replica' \
+     --file restore/data.sql --dbname "<new project's connection string>"
+   ```
+4. Point the Vercel environment variables at the new project and redeploy.
+
+### Error tracking (Sentry)
+
+Off until `NEXT_PUBLIC_SENTRY_DSN` is set; while off, Sentry isn't even loaded. To turn it on:
+1. Create a free account on sentry.io and pick the **EU** data region.
+2. Create a **Next.js** project and copy its DSN. The DSN is meant to be public, not a secret.
+3. In **Vercel → Settings → Environment Variables**, add `NEXT_PUBLIC_SENTRY_DSN` for Production and Preview, then redeploy.
+
+What it sends:
+- It reports errors from the browser, pages, server actions and API routes. It doesn't watch middleware, to keep the login check small.
+- It never sends IP addresses, cookies or form data, and there's no session replay or performance tracing (`lib/sentry-options.ts`).
+- Its code loads only when tracking is on, and after the page.
+
+### Uptime alert
+
+Create a free monitor with UptimeRobot or Better Stack. Have it check `https://kingdom-hall-cleaning.vercel.app/login` every 5 minutes and email you if it doesn't answer `200`. No code is involved.
+
+### Feedback link
+
+The menu shows **Send feedback** once `NEXT_PUBLIC_FEEDBACK_URL` is set to an `https://` address, for example a Google Form's share link. Set it in Vercel's environment variables, then redeploy. Set the form to **not** collect email addresses unless you need them.
+
+---
+
 ## 📁 Project Structure
 
 ```
 kh-cleaning/
-├── .github/                   # CI workflow (checks every PR) + Dependabot config
+├── .github/                   # CI (checks every PR), nightly database backup, Dependabot config
 ├── app/
 │   ├── layout.tsx            # Root layout (no sidebar)
+│   ├── global-error.tsx      # Last-resort error page; reports the crash to Sentry
 │   ├── (app)/                # Route group: every logged-in page (no "/app" in the URL)
 │   │   ├── layout.tsx        # Loads the user once, adds the sidebar
 │   │   ├── page.tsx          # Dashboard
@@ -292,16 +337,20 @@ kh-cleaning/
 │   └── ChangePasswordForm.tsx # Password update form
 ├── lib/
 │   ├── checklist.ts           # When the checklist resets + this week's completed tasks
-│   ├── demo.ts                # Shared demo accounts and what they can't do
+│   ├── demo.ts                # Demo accounts (locked) and what they can't do
 │   ├── get-user.ts            # Server-side user + role resolution (once per page load)
 │   ├── password-rules.ts      # The one password rule every form and server action uses
 │   ├── require-role.ts        # Role checks for pages and server actions
+│   ├── sentry-options.ts      # Sentry settings (off until NEXT_PUBLIC_SENTRY_DSN is set)
 │   ├── supabase-server.ts     # Server + admin Supabase clients
 │   └── supabase-browser.ts    # Browser Supabase client (login and logout)
 ├── middleware.ts              # Auth guard for all routes
+├── instrumentation.ts         # Starts Sentry on the server (when turned on)
+├── instrumentation-client.ts  # Starts Sentry in the browser (when turned on)
+├── scripts/db-backup/         # Backup, encrypt, decrypt and restore-check scripts
 ├── next.config.ts             # Next.js + PWA configuration, security headers
 ├── eslint.config.mjs          # Lint rules
-├── .env.example               # The three settings the app needs (copy to .env.local)
+├── .env.example               # The settings the app needs (copy to .env.local)
 └── public/
     ├── manifest.json          # PWA manifest
     ├── icon-192.png           # PWA icons

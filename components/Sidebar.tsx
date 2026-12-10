@@ -3,8 +3,14 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
-import { Home, MapPin, Package, Settings, Menu, X, CheckSquare, Users, Shield } from 'lucide-react'
+import { Home, MapPin, Package, Settings, Menu, X, CheckSquare, Users, Shield, MessageSquare } from 'lucide-react'
 import { LogoutButton } from '@/components/LogoutButton'
+
+// "Send feedback" opens the feedback form (a Google Form) in a new tab. It
+// only shows once NEXT_PUBLIC_FEEDBACK_URL is set in Vercel and the app is
+// redeployed, and only for an https:// address.
+const rawFeedbackUrl = process.env.NEXT_PUBLIC_FEEDBACK_URL
+const feedbackUrl = rawFeedbackUrl?.startsWith('https://') ? rawFeedbackUrl : null
 
 // Hiding a link is only for tidiness: every page and server action checks
 // the role again on the server, so a hidden link is never the protection.
@@ -80,6 +86,22 @@ export function Sidebar({ fullName, role, hallName }: SidebarProps) {
             )
           })}
         </ul>
+
+        {/* Feedback form (only when NEXT_PUBLIC_FEEDBACK_URL is set) */}
+        {feedbackUrl && (
+          <div className="px-3 pb-3">
+            <a
+              href={feedbackUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors"
+            >
+              <MessageSquare className="h-5 w-5 shrink-0" />
+              Send feedback
+            </a>
+          </div>
+        )}
 
         {/* Role badge */}
         {role && (
