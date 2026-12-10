@@ -208,10 +208,12 @@ Run these before opening a pull request. CI runs the same ones on every pull req
 npm run typecheck   # TypeScript
 npm run lint        # ESLint (Next.js core-web-vitals + TypeScript rules)
 npm run build       # production build
+bash scripts/check-service-worker.sh   # after the build: the phone app's service worker exists
 ```
 
 **CI** (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`:
 - It installs with `npm ci`, then type-checks, lints and builds.
+- It checks that the build made `public/sw.js` and its workbox file. Without them the app can't be installed or work offline on phones, yet the build still passes. next-pwa only runs in webpack builds, so this check fails on an upgrade to Next.js 16 (Turbopack) until next-pwa is replaced.
 - It runs `npm audit --omit=dev --audit-level=critical`.
 - The audit level is `critical` because 4 `high` warnings remain in build-only tools (next-pwa, and the PostCSS inside Next 15). Raise it to `high` once next-pwa is replaced.
 - The build uses placeholder Supabase settings, so no real keys are stored in GitHub.
