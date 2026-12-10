@@ -50,6 +50,14 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder
           SUPABASE_SERVICE_ROLE_KEY: placeholder
 
+      # The phone app needs public/sw.js (the service worker) and the workbox
+      # file it loads. next-pwa writes them during the build, but only in a
+      # webpack build. Without them the build still "succeeds", yet the app
+      # can't be installed or work offline. Next.js 16 builds with Turbopack by
+      # default, so an upgrade to 16 fails here until next-pwa is replaced.
+      - name: Check the phone app's service worker was built
+        run: bash scripts/check-service-worker.sh
+
       # Fails on critical holes in the packages the live app uses. The level
       # is "critical" for now because 4 "high" warnings remain in build-only
       # tools (next-pwa, and the PostCSS inside Next 15). Raise it to "high"
