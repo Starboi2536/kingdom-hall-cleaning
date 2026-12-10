@@ -1,0 +1,148 @@
+# Nightly encrypted backup of the Supabase database, and a check that the
+# backup really restores. Setup and restoring: README -> Backups.
+#
+# Needs two repository secrets (Settings -> Secrets and variables -> Actions):
+#   SUPABASE_DB_URL     the "Session pooler" connection string from Supabase
+#   BACKUP_PASSPHRASE   a long random passphrase; keep a copy in a password
+#                       manager, because without it no backup can be opened
+name: Database backup
+
+on:
+  schedule:
+    - cron: '0 23 * * *'   # 23:00 UTC = 01:00 South African time
+  workflow_dispatch:        # "Run workflow" button, for a backup right now
+  # A pull request that changes the backup runs the self-test instead: it
+  # backs up and restores a made-up database, never the real one.
+  pull_request:
+    paths:
+      - '.github/workflows/db-backup.yml'
+      - 'scripts/db-backup/**'
+
+permissions:
+  contents: read
+
+# Never run two backups of the real database at the same time.
+concurrency:
+  group: db-backup-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+  cancel-in-progress: false
+
+env:
+  SUPABASE_CLI_VERSION: 3.5.0
+
+jobs:
+  backup:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      name: ${{ steps.encrypt.outputs.name }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the secrets are set
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Add the SUPABASE_DB_URL and BACKUP_PASSPHRASE repository secrets (README -> Backups)."
+            exit 1
+          fi
+          if [ "${#BACKUP_PASSPHRASE}" -lt 24 ]; then
+            echo "::error::BACKUP_PASSPHRASE must be at least 24 characters long."
+            exit 1
+          fi
+
+      - uses: supabase/setup-cli@v3
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+
+      - name: Dump the database
+        working-directory: ${{ runner.temp }}
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          supabase init > /dev/null
+          bash "$GITHUB_WORKSPACE/scripts/db-backup/dump.sh" "$SUPABASE_DB_URL" "$RUNNER_TEMP/backup"
+
+      - name: Encrypt
+        id: encrypt
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          name="kh-cleaning-db-$(date -u +%Y-%m-%d-%H%M)"
+          bash scripts/db-backup/encrypt.sh "$RUNNER_TEMP/backup" "$RUNNER_TEMP/$name.tar.gz.gpg"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      # Kept for 30 days. Encrypted, because artifacts of a public repository
+      # can be downloaded by other GitHub users.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.encrypt.outputs.name }}
+          path: ${{ runner.temp }}/${{ steps.encrypt.outputs.name }}.tar.gz.gpg
+          retention-days: 30
+          if-no-files-found: error
+
+  restore-check:
+    needs: backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      BACKUP_NAME: ${{ needs.backup.outputs.name }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.backup.outputs.name }}
+          path: ${{ runner.temp }}/download
+
+      - name: Decrypt
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: bash scripts/db-backup/decrypt.sh "$RUNNER_TEMP/download/$BACKUP_NAME.tar.gz.gpg" "$RUNNER_TEMP/backup"
+
+      - uses: supabase/setup-cli@v3
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+
+      - name: Restore into a fresh local database and check it
+        working-directory: ${{ runner.temp }}
+        run: |
+          supabase init > /dev/null
+          bash "$GITHUB_WORKSPACE/scripts/db-backup/restore-check.sh" "$RUNNER_TEMP/backup"
+
+  self-test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Only protects the made-up self-test data, so it isn't a secret.
+      BACKUP_PASSPHRASE: self-test-passphrase-not-a-real-secret
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: supabase/setup-cli@v3
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+
+      - name: Start a local database with made-up data
+        working-directory: ${{ runner.temp }}
+        run: |
+          supabase init > /dev/null
+          supabase db start
+          db="$(docker ps --filter "name=supabase_db_" --format '{{.Names}}' | head -n 1)"
+          docker exec -i "$db" sh -c \
+            'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 --quiet' \
+            < "$GITHUB_WORKSPACE/scripts/db-backup/self-test-seed.sql"
+
+      - name: Back it up, encrypt, decrypt (the same scripts as the real backup)
+        working-directory: ${{ runner.temp }}
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/db-backup/dump.sh" local "$RUNNER_TEMP/backup"
+          bash "$GITHUB_WORKSPACE/scripts/db-backup/encrypt.sh" "$RUNNER_TEMP/backup" "$RUNNER_TEMP/self-test.tar.gz.gpg"
+          bash "$GITHUB_WORKSPACE/scripts/db-backup/decrypt.sh" "$RUNNER_TEMP/self-test.tar.gz.gpg" "$RUNNER_TEMP/restored"
+
+      - name: Restore into a fresh local database and check it
+        working-directory: ${{ runner.temp }}
+        run: bash "$GITHUB_WORKSPACE/scripts/db-backup/restore-check.sh" "$RUNNER_TEMP/restored"
