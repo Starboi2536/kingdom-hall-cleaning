@@ -135,11 +135,21 @@ jobs:
           docker exec -i "$db" sh -c \
             'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 --quiet' \
             < "$GITHUB_WORKSPACE/scripts/db-backup/self-test-seed.sql"
+          # The live database has this setting on Supabase's own admin account,
+          # and a restore isn't allowed to repeat it. Copy it here, so the
+          # self-test proves dump.sh leaves it out.
+          docker exec "$db" sh -c \
+            'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -h 127.0.0.1 -U supabase_admin -d postgres -v ON_ERROR_STOP=1 --quiet -c "alter role supabase_admin set statement_timeout = 0"'
 
       - name: Back it up, encrypt, decrypt (the same scripts as the real backup)
         working-directory: ${{ runner.temp }}
         run: |
-          bash "$GITHUB_WORKSPACE/scripts/db-backup/dump.sh" local "$RUNNER_TEMP/backup"
+          set -o pipefail   # a failed dump must still fail this step
+          bash "$GITHUB_WORKSPACE/scripts/db-backup/dump.sh" local "$RUNNER_TEMP/backup" | tee "$RUNNER_TEMP/dump.log"
+          if ! grep -q 'Left out [1-9]' "$RUNNER_TEMP/dump.log"; then
+            echo "::error::The dump had no supabase_admin setting, so this self-test no longer covers that case"
+            exit 1
+          fi
           bash "$GITHUB_WORKSPACE/scripts/db-backup/encrypt.sh" "$RUNNER_TEMP/backup" "$RUNNER_TEMP/self-test.tar.gz.gpg"
           bash "$GITHUB_WORKSPACE/scripts/db-backup/decrypt.sh" "$RUNNER_TEMP/self-test.tar.gz.gpg" "$RUNNER_TEMP/restored"
 
