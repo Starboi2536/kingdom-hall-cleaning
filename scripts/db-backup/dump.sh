@@ -17,6 +17,13 @@ if [ "$url" != "local" ]; then
 fi
 
 supabase db dump "${target[@]}" --role-only -f "$out/roles.sql"
+# supabase_admin belongs to Supabase, and only a superuser may change it. The
+# dump still includes its settings, and one such line makes a whole restore
+# fail. Every Supabase project sets that account up itself, so leave it out.
+reserved='^ALTER ROLE "supabase_admin" '
+echo "Left out $(grep -c "$reserved" "$out/roles.sql" || true) supabase_admin setting(s) from roles.sql"
+sed -i "/$reserved/d" "$out/roles.sql"
+
 supabase db dump "${target[@]}" -f "$out/schema.sql"
 # The two vector-storage tables are left out, as Supabase's backup guide
 # says: a restore isn't allowed to write to them, and this app doesn't use
